@@ -30,7 +30,18 @@ def post_message(message: str) -> dict:
     return response.json()
 
 
+def get_with_headers(api_key: str) -> dict:
+    headers = {"X-API-Key": api_key}
+    response = httpx.get(
+        url=f"{BASE_URL}/get",
+        timeout=DEFAULT_TIMEOUT,
+        headers=headers,
+    )
+    return response.json()
+
+
 if __name__ == "__main__":
     print(get_status_code())
     print(get_json(query="test"))
     print(post_message(message="hello"))
+    print(get_with_headers(api_key="test-key-123"))
