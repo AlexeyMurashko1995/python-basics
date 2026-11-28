@@ -40,8 +40,19 @@ def get_with_headers(api_key: str) -> dict:
     return response.json()
 
 
+def put_message(message: str) -> dict:
+    payload = {"message": message}
+    response = httpx.put(
+        url=f"{BASE_URL}/put",
+        timeout=DEFAULT_TIMEOUT,
+        json=payload,
+    )
+    return response.json()
+
+
 if __name__ == "__main__":
     print(get_status_code())
     print(get_json(query="test"))
     print(post_message(message="hello"))
     print(get_with_headers(api_key="test-key-123"))
+    print(put_message(message="updated"))
