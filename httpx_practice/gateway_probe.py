@@ -1,26 +1,24 @@
 import httpx
 
 
+URL = "https://postman-echo.com"
+TIMEOUT = 5.0
+
+
 def get_request() -> int:
-    url = "https://postman-echo.com/get"
-    timeout = 5.0
-    response = httpx.get(url=url, timeout=timeout)
+    response = httpx.get(url=f"{URL}/get", timeout=TIMEOUT)
     return response.status_code
 
 
 def get_json(query: str) -> dict:
-    url = "https://postman-echo.com/get"
-    timeout = 5.0
     params = {"q": query}
-    response = httpx.get(url=url, timeout=timeout, params=params)
+    response = httpx.get(url=f"{URL}/get", timeout=TIMEOUT, params=params)
     return response.json()
 
 
 def post_request(message: str, amount: float) -> dict:
-    url = "https://postman-echo.com/post"
-    timeout = 5.0
     payload = {"message": message, "amount": amount}
-    response = httpx.post(url=url, timeout=timeout, json=payload)
+    response = httpx.post(url=f"{URL}/post", timeout=TIMEOUT, json=payload)
     return response.json()
 
 
