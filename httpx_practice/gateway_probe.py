@@ -16,6 +16,15 @@ def get_json(query: str) -> dict:
     return response.json()
 
 
+def post_request(message: str, amount: float) -> dict:
+    url = "https://postman-echo.com/post"
+    timeout = 5.0
+    payload = {"message": message, "amount": amount}
+    response = httpx.post(url=url, timeout=timeout, json=payload)
+    return response.json()
+
+
 if __name__ == "__main__":
     print(get_request())
-    print(get_json("exec"))
+    print(get_json(query="exec"))
+    print(post_request(message="update", amount=23.1))
