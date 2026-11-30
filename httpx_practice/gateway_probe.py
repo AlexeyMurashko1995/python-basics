@@ -36,6 +36,9 @@ def check_status(status: int) -> bool:
     except httpx.HTTPStatusError as err:
         print(f"Error: {err}")
         return False
+    except httpx.RequestError as err:
+        print(f"Error: {err}")
+        return False
 
 
 if __name__ == "__main__":
