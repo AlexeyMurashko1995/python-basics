@@ -41,6 +41,13 @@ def check_status(status: int) -> bool:
         return False
 
 
+def get_session(api_key: str) -> dict:
+    with httpx.Client(base_url=URL, timeout=TIMEOUT, headers={"X-API-Key": api_key}) as client:
+        response = client.get("/get")
+        response.raise_for_status()
+        return response.json()
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
@@ -48,3 +55,4 @@ if __name__ == "__main__":
     print(get_json_headers(api_key="123.123.20.1"))
     print(check_status(status=200))
     print(check_status(status=401))
+    print(get_session(api_key="123.123.10.1"))
