@@ -22,7 +22,14 @@ def post_request(message: str, amount: float) -> dict:
     return response.json()
 
 
+def get_json_headers(api_key: str) -> dict:
+    headers = {"X-API-Key": api_key}
+    response = httpx.get(url=f"{URL}/get", timeout=TIMEOUT, headers=headers)
+    return response.json()
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
     print(post_request(message="update", amount=23.1))
+    print(get_json_headers(api_key="123.123.20.1"))
