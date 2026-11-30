@@ -28,8 +28,20 @@ def get_json_headers(api_key: str) -> dict:
     return response.json()
 
 
+def check_status(status: int) -> bool:
+    try:
+        response = httpx.get(url=f"{URL}/status/{status}", timeout=TIMEOUT)
+        response.raise_for_status()
+        return True
+    except httpx.HTTPStatusError as err:
+        print(f"Error: {err}")
+        return False
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
     print(post_request(message="update", amount=23.1))
     print(get_json_headers(api_key="123.123.20.1"))
+    print(check_status(status=200))
+    print(check_status(status=401))
