@@ -1,8 +1,19 @@
 import httpx
+from pydantic import BaseModel, Field
 
 
 URL = "https://postman-echo.com"
 TIMEOUT = 5.0
+
+
+class PaymentPayload(BaseModel):
+    amount: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+
+
+class GatewayResponse(BaseModel):
+    url: str
+    data: PaymentPayload
 
 
 def get_request() -> int:
@@ -56,6 +67,11 @@ def post_session(api_key: str, amount: float, currency: str) -> dict:
         return response.json()
 
 
+def post_validated(api_key: str, amount: float, currency: str) -> GatewayResponse:
+    raw_data = post_session(api_key=api_key, amount=amount, currency=currency)
+    return GatewayResponse.model_validate(raw_data)
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
@@ -65,3 +81,4 @@ if __name__ == "__main__":
     print(check_status(status=401))
     print(get_session(api_key="123.123.10.1"))
     print(post_session(api_key="123.123.10.1", amount=150.0, currency="EUR"))
+    print(post_validated(api_key="123.123.10.1", amount=150.0, currency="EUR"))
