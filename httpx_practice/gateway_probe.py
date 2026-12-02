@@ -1,5 +1,5 @@
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 
 URL = "https://postman-echo.com"
@@ -9,6 +9,13 @@ TIMEOUT = 5.0
 class PaymentPayload(BaseModel):
     amount: float = Field(gt=0)
     currency: str = Field(min_length=3, max_length=3)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def normalize_currency(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
 
 
 class GatewayResponse(BaseModel):
@@ -89,5 +96,5 @@ if __name__ == "__main__":
     print(check_status(status=401))
     print(get_session(api_key="123.123.10.1"))
     print(post_session(api_key="123.123.10.1", amount=150.0, currency="EUR"))
-    print(post_validated(api_key="123.123.10.1", amount=150.0, currency="EUR"))
+    print(post_validated(api_key="123.123.10.1", amount=150.0, currency=" eur "))
     print(safe_post_validated(api_key="123.123.10.1", amount=-10.0, currency="EUR"))
