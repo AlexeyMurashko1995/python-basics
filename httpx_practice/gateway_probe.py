@@ -1,5 +1,5 @@
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 
 URL = "https://postman-echo.com"
@@ -72,6 +72,14 @@ def post_validated(api_key: str, amount: float, currency: str) -> GatewayRespons
     return GatewayResponse.model_validate(raw_data)
 
 
+def safe_post_validated(api_key: str, amount: float, currency: str) -> GatewayResponse | None:
+    try:
+        return post_validated(api_key=api_key, amount=amount, currency=currency)
+    except (httpx.HTTPError, ValidationError) as err:
+        print(f"Validation or HTTP error: {err}")
+        return None
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
@@ -82,3 +90,4 @@ if __name__ == "__main__":
     print(get_session(api_key="123.123.10.1"))
     print(post_session(api_key="123.123.10.1", amount=150.0, currency="EUR"))
     print(post_validated(api_key="123.123.10.1", amount=150.0, currency="EUR"))
+    print(safe_post_validated(api_key="123.123.10.1", amount=-10.0, currency="EUR"))
