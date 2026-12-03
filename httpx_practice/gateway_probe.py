@@ -1,11 +1,17 @@
 import uuid
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
 
 URL = "https://postman-echo.com"
 TIMEOUT = 5.0
+
+
+class GatewayConfig(BaseModel):
+    base_url: str = URL
+    timeout: float = TIMEOUT
+    api_key: SecretStr
 
 
 class PaymentPayload(BaseModel):
@@ -107,6 +113,18 @@ def post_idempotent(
         return response.json()
 
 
+def configured_get(config: GatewayConfig) -> dict:
+    headers = {"X-API-Key": config.api_key.get_secret_value()}
+    with httpx.Client(
+        base_url=config.base_url,
+        timeout=config.timeout,
+        headers=headers,
+    ) as client:
+        response = client.get("/get")
+        response.raise_for_status()
+        return response.json()
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
@@ -119,3 +137,7 @@ if __name__ == "__main__":
     print(post_validated(api_key="123.123.10.1", amount=150.0, currency=" eur "))
     print(safe_post_validated(api_key="123.123.10.1", amount=-10.0, currency="EUR"))
     print(post_idempotent(api_key="123.123.10.1", amount=150.0, currency="EUR"))
+
+    config = GatewayConfig(api_key="123.123.10.1")
+    print(config)
+    print(configured_get(config=config))
