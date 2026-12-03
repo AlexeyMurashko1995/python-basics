@@ -1,3 +1,5 @@
+import uuid
+
 import httpx
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -87,6 +89,24 @@ def safe_post_validated(api_key: str, amount: float, currency: str) -> GatewayRe
         return None
 
 
+def post_idempotent(
+    api_key: str,
+    amount: float,
+    currency: str,
+    idempotency_key: str | None = None,
+) -> dict:
+    key = idempotency_key or str(uuid.uuid4())
+    headers = {
+        "X-API-Key": api_key,
+        "Idempotency-Key": key,
+    }
+    payload = {"amount": amount, "currency": currency}
+    with httpx.Client(base_url=URL, timeout=TIMEOUT, headers=headers) as client:
+        response = client.post("/post", json=payload)
+        response.raise_for_status()
+        return response.json()
+
+
 if __name__ == "__main__":
     print(get_request())
     print(get_json(query="exec"))
@@ -98,3 +118,4 @@ if __name__ == "__main__":
     print(post_session(api_key="123.123.10.1", amount=150.0, currency="EUR"))
     print(post_validated(api_key="123.123.10.1", amount=150.0, currency=" eur "))
     print(safe_post_validated(api_key="123.123.10.1", amount=-10.0, currency="EUR"))
+    print(post_idempotent(api_key="123.123.10.1", amount=150.0, currency="EUR"))
