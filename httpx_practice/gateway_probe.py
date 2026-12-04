@@ -95,24 +95,6 @@ def safe_post_validated(api_key: str, amount: float, currency: str) -> GatewayRe
         return None
 
 
-def post_idempotent(
-    api_key: str,
-    amount: float,
-    currency: str,
-    idempotency_key: str | None = None,
-) -> dict:
-    key = idempotency_key or str(uuid.uuid4())
-    headers = {
-        "X-API-Key": api_key,
-        "Idempotency-Key": key,
-    }
-    payload = {"amount": amount, "currency": currency}
-    with httpx.Client(base_url=URL, timeout=TIMEOUT, headers=headers) as client:
-        response = client.post("/post", json=payload)
-        response.raise_for_status()
-        return response.json()
-
-
 def configured_get(config: GatewayConfig) -> dict:
     headers = {"X-API-Key": config.api_key.get_secret_value()}
     with httpx.Client(
@@ -125,19 +107,67 @@ def configured_get(config: GatewayConfig) -> dict:
         return response.json()
 
 
-if __name__ == "__main__":
-    print(get_request())
-    print(get_json(query="exec"))
-    print(post_request(message="update", amount=23.1))
-    print(get_json_headers(api_key="123.123.20.1"))
-    print(check_status(status=200))
-    print(check_status(status=401))
-    print(get_session(api_key="123.123.10.1"))
-    print(post_session(api_key="123.123.10.1", amount=150.0, currency="EUR"))
-    print(post_validated(api_key="123.123.10.1", amount=150.0, currency=" eur "))
-    print(safe_post_validated(api_key="123.123.10.1", amount=-10.0, currency="EUR"))
-    print(post_idempotent(api_key="123.123.10.1", amount=150.0, currency="EUR"))
+def post_idempotent(
+    config: GatewayConfig,
+    amount: float,
+    currency: str,
+    idempotency_key: str | None = None,
+) -> GatewayResponse:
+    key = idempotency_key or str(uuid.uuid4())
+    validated_payload = PaymentPayload(amount=amount, currency=currency)
+    headers = {
+        "X-API-Key": config.api_key.get_secret_value(),
+        "Idempotency-Key": key,
+    }
+    with httpx.Client(
+        base_url=config.base_url,
+        timeout=config.timeout,
+        headers=headers,
+    ) as client:
+        response = client.post("/post", json=validated_payload.model_dump())
+        response.raise_for_status()
+        return GatewayResponse.model_validate(response.json())
 
+
+def safe_post_idempotent(
+    config: GatewayConfig,
+    amount: float,
+    currency: str,
+    idempotency_key: str | None = None,
+) -> GatewayResponse | None:
+    key = idempotency_key or str(uuid.uuid4())
+    try:
+        return post_idempotent(
+            config=config,
+            amount=amount,
+            currency=currency,
+            idempotency_key=key,
+        )
+    except ValidationError as err:
+        print(f"[ValidationError] Invalid payload or response: {err}")
+    except httpx.TimeoutException as err:
+        print(f"[Timeout] Gateway timed out (safe retry key={key}): {err}")
+    except httpx.HTTPStatusError as err:
+        print(f"[HTTP {err.response.status_code}] Gateway rejected request: {err}")
+    except httpx.RequestError as err:
+        print(f"[NetworkError] Connection failed: {err}")
+    return None
+
+
+if __name__ == "__main__":
     config = GatewayConfig(api_key="123.123.10.1")
     print(config)
     print(configured_get(config=config))
+
+    # 1. Successful idempotent payment with currency normalization (" eur " -> "EUR")
+    result = safe_post_idempotent(config=config, amount=150.0, currency=" eur ")
+    print(result)
+
+    # 2. Pre-network validation error (negative amount)
+    invalid_result = safe_post_idempotent(config=config, amount=-50.0, currency="PLN")
+    print(invalid_result)
+
+    # 3. Simulated gateway timeout preserving Idempotency-Key for safe retry
+    slow_config = GatewayConfig(api_key="123.123.10.1", timeout=0.001)
+    timeout_result = safe_post_idempotent(config=slow_config, amount=200.0, currency="PLN")
+    print(timeout_result)
