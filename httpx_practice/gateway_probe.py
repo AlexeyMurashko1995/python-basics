@@ -1,3 +1,4 @@
+import time
 import uuid
 
 import httpx
@@ -12,6 +13,8 @@ class GatewayConfig(BaseModel):
     base_url: str = URL
     timeout: float = TIMEOUT
     api_key: SecretStr
+    max_retries: int = Field(default=3, ge=1)
+    retry_delay: float = Field(default=0.5, ge=0)
 
 
 class PaymentPayload(BaseModel):
@@ -154,20 +157,52 @@ def safe_post_idempotent(
     return None
 
 
+def post_with_retry(
+    config: GatewayConfig,
+    amount: float,
+    currency: str,
+    idempotency_key: str | None = None,
+) -> GatewayResponse | None:
+    key = idempotency_key or str(uuid.uuid4())
+    for attempt in range(1, config.max_retries + 1):
+        try:
+            return post_idempotent(
+                config=config,
+                amount=amount,
+                currency=currency,
+                idempotency_key=key,
+            )
+        except ValidationError as err:
+            print(f"[ValidationError] Aborting without retry: {err}")
+            return None
+        except httpx.HTTPStatusError as err:
+            status = err.response.status_code
+            if status < 500 and status != 429:
+                print(f"[HTTP {status}] Non-retryable client error: {err}")
+                return None
+            print(f"[HTTP {status}] Attempt {attempt}/{config.max_retries} failed (key={key})")
+        except (httpx.TimeoutException, httpx.RequestError) as err:
+            print(f"[TransientError] Attempt {attempt}/{config.max_retries} failed (key={key}): {err}")
+
+        if attempt < config.max_retries:
+            backoff = config.retry_delay * (2 ** (attempt - 1))
+            time.sleep(backoff)
+
+    print(f"[Failed] All {config.max_retries} attempts exhausted for key={key}")
+    return None
+
+
 if __name__ == "__main__":
     config = GatewayConfig(api_key="123.123.10.1")
-    print(config)
-    print(configured_get(config=config))
 
-    # 1. Successful idempotent payment with currency normalization (" eur " -> "EUR")
-    result = safe_post_idempotent(config=config, amount=150.0, currency=" eur ")
-    print(result)
+    # 1. Successful payment with retry wrapper
+    print(post_with_retry(config=config, amount=150.0, currency="PLN"))
 
-    # 2. Pre-network validation error (negative amount)
-    invalid_result = safe_post_idempotent(config=config, amount=-50.0, currency="PLN")
-    print(invalid_result)
-
-    # 3. Simulated gateway timeout preserving Idempotency-Key for safe retry
-    slow_config = GatewayConfig(api_key="123.123.10.1", timeout=0.001)
-    timeout_result = safe_post_idempotent(config=slow_config, amount=200.0, currency="PLN")
-    print(timeout_result)
+    # 2. Simulated timeouts showing the exact same Idempotency-Key reused across retries
+    flaky_config = GatewayConfig(
+        api_key="123.123.10.1",
+        timeout=0.001,
+        max_retries=3,
+        retry_delay=0.2,
+    )
+    print(post_with_retry(config=flaky_config, amount=300.0, currency="EUR"))
