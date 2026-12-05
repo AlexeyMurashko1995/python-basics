@@ -1,5 +1,8 @@
+import hashlib
+import hmac
 import time
 import uuid
+from typing import Literal
 
 import httpx
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
@@ -13,6 +16,7 @@ class GatewayConfig(BaseModel):
     base_url: str = URL
     timeout: float = TIMEOUT
     api_key: SecretStr
+    webhook_secret: SecretStr = Field(default=SecretStr("whsec_test_secret"))
     max_retries: int = Field(default=3, ge=1)
     retry_delay: float = Field(default=0.5, ge=0)
 
@@ -32,6 +36,13 @@ class PaymentPayload(BaseModel):
 class GatewayResponse(BaseModel):
     url: str
     data: PaymentPayload
+
+
+class WebhookEvent(BaseModel):
+    event_id: str
+    event_type: Literal["payment.succeeded", "payment.failed", "payment.refunded"]
+    amount: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
 
 
 def get_request() -> int:
@@ -249,9 +260,42 @@ class PaymentGatewayClient:
         return None
 
 
+def compute_signature(raw_body: bytes, secret: SecretStr) -> str:
+    return hmac.new(
+        key=secret.get_secret_value().encode("utf-8"),
+        msg=raw_body,
+        digestmod=hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_and_parse_webhook(
+    raw_body: bytes,
+    signature: str,
+    secret: SecretStr,
+) -> WebhookEvent | None:
+    expected = compute_signature(raw_body=raw_body, secret=secret)
+    if not hmac.compare_digest(expected, signature):
+        print("[SecurityError] Invalid webhook HMAC signature")
+        return None
+    try:
+        return WebhookEvent.model_validate_json(raw_body)
+    except ValidationError as err:
+        print(f"[WebhookValidationError] Invalid event payload: {err}")
+        return None
+
+
 if __name__ == "__main__":
     config = GatewayConfig(api_key="123.123.10.1")
 
     with PaymentGatewayClient(config=config) as gateway:
         print(gateway.send_payment(amount=150.0, currency="PLN"))
-        print(gateway.send_payment(amount=275.5, currency=" eur "))
+
+    raw_event = b'{"event_id": "evt_101", "event_type": "payment.succeeded", "amount": 150.0, "currency": "PLN"}'
+    valid_sig = compute_signature(raw_body=raw_event, secret=config.webhook_secret)
+
+    # 1. Valid signed webhook event
+    print(verify_and_parse_webhook(raw_body=raw_event, signature=valid_sig, secret=config.webhook_secret))
+
+    # 2. Tampered webhook payload rejected by HMAC check
+    tampered_event = b'{"event_id": "evt_101", "event_type": "payment.succeeded", "amount": 9999.0, "currency": "PLN"}'
+    print(verify_and_parse_webhook(raw_body=tampered_event, signature=valid_sig, secret=config.webhook_secret))
