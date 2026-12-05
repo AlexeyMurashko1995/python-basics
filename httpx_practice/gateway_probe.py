@@ -192,17 +192,66 @@ def post_with_retry(
     return None
 
 
+class PaymentGatewayClient:
+    def __init__(self, config: GatewayConfig) -> None:
+        self.config = config
+        self._client = httpx.Client(
+            base_url=config.base_url,
+            timeout=config.timeout,
+            headers={"X-API-Key": config.api_key.get_secret_value()},
+        )
+
+    def __enter__(self) -> "PaymentGatewayClient":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self._client.close()
+
+    def send_payment(
+        self,
+        amount: float,
+        currency: str,
+        idempotency_key: str | None = None,
+    ) -> GatewayResponse | None:
+        key = idempotency_key or str(uuid.uuid4())
+        try:
+            payload = PaymentPayload(amount=amount, currency=currency)
+        except ValidationError as err:
+            print(f"[ValidationError] Invalid payload: {err}")
+            return None
+
+        for attempt in range(1, self.config.max_retries + 1):
+            try:
+                response = self._client.post(
+                    "/post",
+                    json=payload.model_dump(),
+                    headers={"Idempotency-Key": key},
+                )
+                response.raise_for_status()
+                return GatewayResponse.model_validate(response.json())
+            except ValidationError as err:
+                print(f"[ResponseValidationError] Invalid gateway response: {err}")
+                return None
+            except httpx.HTTPStatusError as err:
+                status = err.response.status_code
+                if status < 500 and status != 429:
+                    print(f"[HTTP {status}] Non-retryable client error: {err}")
+                    return None
+                print(f"[HTTP {status}] Attempt {attempt}/{self.config.max_retries} failed (key={key})")
+            except (httpx.TimeoutException, httpx.RequestError) as err:
+                print(f"[TransientError] Attempt {attempt}/{self.config.max_retries} failed (key={key}): {err}")
+
+            if attempt < self.config.max_retries:
+                backoff = self.config.retry_delay * (2 ** (attempt - 1))
+                time.sleep(backoff)
+
+        print(f"[Failed] All {self.config.max_retries} attempts exhausted for key={key}")
+        return None
+
+
 if __name__ == "__main__":
     config = GatewayConfig(api_key="123.123.10.1")
 
-    # 1. Successful payment with retry wrapper
-    print(post_with_retry(config=config, amount=150.0, currency="PLN"))
-
-    # 2. Simulated timeouts showing the exact same Idempotency-Key reused across retries
-    flaky_config = GatewayConfig(
-        api_key="123.123.10.1",
-        timeout=0.001,
-        max_retries=3,
-        retry_delay=0.2,
-    )
-    print(post_with_retry(config=flaky_config, amount=300.0, currency="EUR"))
+    with PaymentGatewayClient(config=config) as gateway:
+        print(gateway.send_payment(amount=150.0, currency="PLN"))
+        print(gateway.send_payment(amount=275.5, currency=" eur "))
