@@ -1,7 +1,13 @@
 import httpx
+from pydantic import BaseModel, Field, ValidationError
 
 
 TIMEOUT = 5.0
+
+
+class PaymentPayload(BaseModel):
+    amount: float = Field(gt=0)
+    currency: str = Field(default="PLN", min_length=3, max_length=3)
 
 
 def check_health(url: str) -> int:
@@ -9,13 +15,26 @@ def check_health(url: str) -> int:
     return response.status_code
 
 
-def send_payment(url: str, api_key: str, amount: float) -> dict | None:
+def send_payment(
+    url: str,
+    api_key: str,
+    amount: float,
+    currency: str = "PLN",
+) -> dict | None:
     headers = {"X-API-Key": api_key}
-    payload = {"amount": amount, "currency": "PLN"}
     try:
-        response = httpx.post(url=url, headers=headers, json=payload, timeout=TIMEOUT)
+        payload = PaymentPayload(amount=amount, currency=currency)
+        response = httpx.post(
+            url=url,
+            headers=headers,
+            json=payload.model_dump(),
+            timeout=TIMEOUT,
+        )
         response.raise_for_status()
         return response.json()
+    except ValidationError as err:
+        print(f"Validation error: {err}")
+        return None
     except httpx.HTTPStatusError as err:
         print(f"Error: {err.response.status_code}")
         return None
@@ -28,3 +47,4 @@ if __name__ == "__main__":
     print(check_health(url="https://postman-echo.com/get"))
     print(send_payment(url="https://postman-echo.com/post", api_key="test_key_123", amount=150.0))
     print(send_payment(url="https://postman-echo.com/status/401", api_key="test_key_123", amount=150.0))
+    print(send_payment(url="https://postman-echo.com/post", api_key="test_key_123", amount=-10.0))
