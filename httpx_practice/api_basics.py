@@ -10,6 +10,11 @@ class PaymentPayload(BaseModel):
     currency: str = Field(default="PLN", min_length=3, max_length=3)
 
 
+class GatewayResponse(BaseModel):
+    url: str
+    data: PaymentPayload
+
+
 def check_health(url: str) -> int:
     response = httpx.get(url=url, timeout=TIMEOUT)
     return response.status_code
@@ -20,7 +25,7 @@ def send_payment(
     api_key: str,
     amount: float,
     currency: str = "PLN",
-) -> dict | None:
+) -> GatewayResponse | None:
     headers = {"X-API-Key": api_key}
     try:
         payload = PaymentPayload(amount=amount, currency=currency)
@@ -31,7 +36,7 @@ def send_payment(
             timeout=TIMEOUT,
         )
         response.raise_for_status()
-        return response.json()
+        return GatewayResponse.model_validate(response.json())
     except ValidationError as err:
         print(f"Validation error: {err}")
         return None
