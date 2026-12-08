@@ -1,3 +1,5 @@
+import uuid
+
 import httpx
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -32,8 +34,13 @@ def send_payment(
     api_key: str,
     amount: float,
     currency: str = "PLN",
+    idempotency_key: str | None = None,
 ) -> GatewayResponse | None:
-    headers = {"X-API-Key": api_key}
+    key = idempotency_key or str(uuid.uuid4())
+    headers = {
+        "X-API-Key": api_key,
+        "Idempotency-Key": key,
+    }
     try:
         payload = PaymentPayload(amount=amount, currency=currency)
         response = httpx.post(
