@@ -31,46 +31,56 @@ class GatewayResponse(BaseModel):
     data: PaymentPayload
 
 
-def check_health(config: GatewayConfig) -> int:
-    response = httpx.get(url=f"{config.base_url}/get", timeout=config.timeout)
-    return response.status_code
-
-
-def send_payment(
-    config: GatewayConfig,
-    amount: float,
-    currency: str = "PLN",
-    idempotency_key: str | None = None,
-) -> GatewayResponse | None:
-    key = idempotency_key or str(uuid.uuid4())
-    headers = {
-        "X-API-Key": config.api_key.get_secret_value(),
-        "Idempotency-Key": key,
-    }
-    try:
-        payload = PaymentPayload(amount=amount, currency=currency)
-        response = httpx.post(
-            url=f"{config.base_url}/post",
-            headers=headers,
-            json=payload.model_dump(),
+class PaymentGatewayClient:
+    def __init__(self, config: GatewayConfig) -> None:
+        self.config = config
+        self._client = httpx.Client(
+            base_url=config.base_url,
             timeout=config.timeout,
+            headers={"X-API-Key": config.api_key.get_secret_value()},
         )
-        response.raise_for_status()
-        return GatewayResponse.model_validate(response.json())
-    except ValidationError as err:
-        print(f"Validation error: {err}")
-        return None
-    except httpx.HTTPStatusError as err:
-        print(f"Error: {err.response.status_code}")
-        return None
-    except httpx.RequestError as err:
-        print(f"Error: {err}")
-        return None
+
+    def __enter__(self) -> "PaymentGatewayClient":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self._client.close()
+
+    def check_health(self) -> int:
+        response = self._client.get("/get")
+        return response.status_code
+
+    def send_payment(
+        self,
+        amount: float,
+        currency: str = "PLN",
+        idempotency_key: str | None = None,
+    ) -> GatewayResponse | None:
+        key = idempotency_key or str(uuid.uuid4())
+        try:
+            payload = PaymentPayload(amount=amount, currency=currency)
+            response = self._client.post(
+                "/post",
+                json=payload.model_dump(),
+                headers={"Idempotency-Key": key},
+            )
+            response.raise_for_status()
+            return GatewayResponse.model_validate(response.json())
+        except ValidationError as err:
+            print(f"Validation error: {err}")
+            return None
+        except httpx.HTTPStatusError as err:
+            print(f"Error: {err.response.status_code}")
+            return None
+        except httpx.RequestError as err:
+            print(f"Error: {err}")
+            return None
 
 
 if __name__ == "__main__":
     config = GatewayConfig(api_key="test_key_123")
-    print(check_health(config=config))
-    print(send_payment(config=config, amount=150.0))
-    print(send_payment(config=config, amount=200.0, currency=" eur "))
-    print(send_payment(config=config, amount=-10.0))
+    with PaymentGatewayClient(config=config) as gateway:
+        print(gateway.check_health())
+        print(gateway.send_payment(amount=150.0))
+        print(gateway.send_payment(amount=200.0, currency=" eur "))
+        print(gateway.send_payment(amount=-10.0))
