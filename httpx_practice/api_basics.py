@@ -1,10 +1,17 @@
 import uuid
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
 
+DEFAULT_URL = "https://postman-echo.com"
 TIMEOUT = 5.0
+
+
+class GatewayConfig(BaseModel):
+    base_url: str = DEFAULT_URL
+    timeout: float = TIMEOUT
+    api_key: SecretStr
 
 
 class PaymentPayload(BaseModel):
@@ -24,30 +31,29 @@ class GatewayResponse(BaseModel):
     data: PaymentPayload
 
 
-def check_health(url: str) -> int:
-    response = httpx.get(url=url, timeout=TIMEOUT)
+def check_health(config: GatewayConfig) -> int:
+    response = httpx.get(url=f"{config.base_url}/get", timeout=config.timeout)
     return response.status_code
 
 
 def send_payment(
-    url: str,
-    api_key: str,
+    config: GatewayConfig,
     amount: float,
     currency: str = "PLN",
     idempotency_key: str | None = None,
 ) -> GatewayResponse | None:
     key = idempotency_key or str(uuid.uuid4())
     headers = {
-        "X-API-Key": api_key,
+        "X-API-Key": config.api_key.get_secret_value(),
         "Idempotency-Key": key,
     }
     try:
         payload = PaymentPayload(amount=amount, currency=currency)
         response = httpx.post(
-            url=url,
+            url=f"{config.base_url}/post",
             headers=headers,
             json=payload.model_dump(),
-            timeout=TIMEOUT,
+            timeout=config.timeout,
         )
         response.raise_for_status()
         return GatewayResponse.model_validate(response.json())
@@ -63,8 +69,8 @@ def send_payment(
 
 
 if __name__ == "__main__":
-    print(check_health(url="https://postman-echo.com/get"))
-    print(send_payment(url="https://postman-echo.com/post", api_key="test_key_123", amount=150.0))
-    print(send_payment(url="https://postman-echo.com/post", api_key="test_key_123", amount=200.0, currency=" eur "))
-    print(send_payment(url="https://postman-echo.com/status/401", api_key="test_key_123", amount=150.0))
-    print(send_payment(url="https://postman-echo.com/post", api_key="test_key_123", amount=-10.0))
+    config = GatewayConfig(api_key="test_key_123")
+    print(check_health(config=config))
+    print(send_payment(config=config, amount=150.0))
+    print(send_payment(config=config, amount=200.0, currency=" eur "))
+    print(send_payment(config=config, amount=-10.0))
