@@ -1,3 +1,4 @@
+import time
 import uuid
 
 import httpx
@@ -12,6 +13,8 @@ class GatewayConfig(BaseModel):
     base_url: str = DEFAULT_URL
     timeout: float = TIMEOUT
     api_key: SecretStr
+    max_retries: int = Field(default=3, ge=1)
+    retry_delay: float = Field(default=0.5, ge=0)
 
 
 class PaymentPayload(BaseModel):
@@ -59,22 +62,35 @@ class PaymentGatewayClient:
         key = idempotency_key or str(uuid.uuid4())
         try:
             payload = PaymentPayload(amount=amount, currency=currency)
-            response = self._client.post(
-                "/post",
-                json=payload.model_dump(),
-                headers={"Idempotency-Key": key},
-            )
-            response.raise_for_status()
-            return GatewayResponse.model_validate(response.json())
         except ValidationError as err:
             print(f"Validation error: {err}")
             return None
-        except httpx.HTTPStatusError as err:
-            print(f"Error: {err.response.status_code}")
-            return None
-        except httpx.RequestError as err:
-            print(f"Error: {err}")
-            return None
+
+        for attempt in range(1, self.config.max_retries + 1):
+            try:
+                response = self._client.post(
+                    "/post",
+                    json=payload.model_dump(),
+                    headers={"Idempotency-Key": key},
+                )
+                response.raise_for_status()
+                return GatewayResponse.model_validate(response.json())
+            except ValidationError as err:
+                print(f"Response validation error: {err}")
+                return None
+            except httpx.HTTPStatusError as err:
+                status = err.response.status_code
+                if status < 500 and status != 429:
+                    print(f"Non-retryable HTTP error: {status}")
+                    return None
+                print(f"HTTP {status}, attempt {attempt}/{self.config.max_retries}")
+            except httpx.RequestError as err:
+                print(f"Network error, attempt {attempt}/{self.config.max_retries}: {err}")
+
+            if attempt < self.config.max_retries:
+                time.sleep(self.config.retry_delay * (2 ** (attempt - 1)))
+
+        return None
 
 
 if __name__ == "__main__":
