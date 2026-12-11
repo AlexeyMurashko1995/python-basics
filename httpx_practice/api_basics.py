@@ -104,10 +104,11 @@ class PaymentGatewayClient:
         return None
 
 
-def compute_signature(raw_body: bytes, secret: SecretStr) -> str:
+def compute_signature(raw_body: bytes, secret: SecretStr, timestamp: int) -> str:
+    signed_payload = f"{timestamp}.".encode("utf-8") + raw_body
     return hmac.new(
         key=secret.get_secret_value().encode("utf-8"),
-        msg=raw_body,
+        msg=signed_payload,
         digestmod=hashlib.sha256,
     ).hexdigest()
 
@@ -115,17 +116,49 @@ def compute_signature(raw_body: bytes, secret: SecretStr) -> str:
 def verify_webhook(
     raw_body: bytes,
     signature: str,
+    timestamp: int,
     secret: SecretStr,
+    max_age_seconds: int = 300,
 ) -> WebhookEvent | None:
-    expected = compute_signature(raw_body=raw_body, secret=secret)
+    if abs(int(time.time()) - timestamp) > max_age_seconds:
+        print("Security error: webhook timestamp expired")
+        return None
+
+    expected = compute_signature(raw_body=raw_body, secret=secret, timestamp=timestamp)
     if not hmac.compare_digest(expected, signature):
         print("Security error: invalid webhook signature")
         return None
+
     try:
         return WebhookEvent.model_validate_json(raw_body)
     except ValidationError as err:
         print(f"Webhook validation error: {err}")
         return None
+
+
+class WebhookProcessor:
+    def __init__(self, secret: SecretStr, max_age_seconds: int = 300) -> None:
+        self.secret = secret
+        self.max_age_seconds = max_age_seconds
+        self._processed_ids: set[str] = set()
+
+    def process(self, raw_body: bytes, signature: str, timestamp: int) -> WebhookEvent | None:
+        event = verify_webhook(
+            raw_body=raw_body,
+            signature=signature,
+            timestamp=timestamp,
+            secret=self.secret,
+            max_age_seconds=self.max_age_seconds,
+        )
+        if event is None:
+            return None
+
+        if event.event_id in self._processed_ids:
+            print(f"Duplicate webhook ignored: {event.event_id}")
+            return None
+
+        self._processed_ids.add(event.event_id)
+        return event
 
 
 if __name__ == "__main__":
@@ -134,9 +167,18 @@ if __name__ == "__main__":
         print(gateway.check_health())
         print(gateway.send_payment(amount=150.0))
 
+    now = int(time.time())
     raw_event = b'{"event_id": "evt_101", "event_type": "payment.succeeded", "amount": 150.0, "currency": "PLN"}'
-    valid_sig = compute_signature(raw_body=raw_event, secret=config.webhook_secret)
-    print(verify_webhook(raw_body=raw_event, signature=valid_sig, secret=config.webhook_secret))
+    valid_sig = compute_signature(raw_body=raw_event, secret=config.webhook_secret, timestamp=now)
+    print(verify_webhook(raw_body=raw_event, signature=valid_sig, timestamp=now, secret=config.webhook_secret))
+
+    old_ts = now - 600
+    old_sig = compute_signature(raw_body=raw_event, secret=config.webhook_secret, timestamp=old_ts)
+    print(verify_webhook(raw_body=raw_event, signature=old_sig, timestamp=old_ts, secret=config.webhook_secret))
 
     tampered = b'{"event_id": "evt_101", "event_type": "payment.succeeded", "amount": 9999.0, "currency": "PLN"}'
-    print(verify_webhook(raw_body=tampered, signature=valid_sig, secret=config.webhook_secret))
+    print(verify_webhook(raw_body=tampered, signature=valid_sig, timestamp=now, secret=config.webhook_secret))
+
+    processor = WebhookProcessor(secret=config.webhook_secret)
+    print(processor.process(raw_body=raw_event, signature=valid_sig, timestamp=now))
+    print(processor.process(raw_body=raw_event, signature=valid_sig, timestamp=now))
