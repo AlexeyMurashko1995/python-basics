@@ -1,3 +1,6 @@
+import secrets
+
+
 def mask_secret(value: str, visible_chars: int = 4) -> str:
     """Mask a sensitive string (API key or token), leaving trailing characters visible."""
     if visible_chars < 0:
@@ -26,3 +29,13 @@ def mask_email(email: str) -> str:
 
     masked_local = f"{local_part[0]}{'*' * (len(local_part) - 1)}"
     return f"{masked_local}@{domain}"
+
+
+def generate_idempotency_key(prefix: str = "req", length: int = 16) -> str:
+    """Generate a hex idempotency key for safe API request retries."""
+    if length < 8:
+        raise ValueError("length must be at least 8 bytes")
+
+    clean_prefix = prefix.strip().rstrip("_")
+    token = secrets.token_hex(length)
+    return f"{clean_prefix}_{token}" if clean_prefix else token
