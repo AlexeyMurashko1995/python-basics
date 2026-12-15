@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
 import hmac
 import secrets
@@ -54,3 +55,21 @@ def verify_webhook_signature(payload: bytes, signature: str, secret: str) -> boo
         hashlib.sha256,
     ).hexdigest()
     return hmac.compare_digest(expected, signature.strip().lower())
+
+
+def to_minor_units(amount: str | Decimal, decimals: int = 2) -> int:
+    """Convert a major currency amount (e.g. '19.99') into minor units (e.g. 1999)."""
+    if decimals < 0:
+        raise ValueError("decimals must be non-negative")
+
+    try:
+        value = Decimal(str(amount).strip())
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid monetary amount: {amount!r}") from exc
+
+    if not value.is_finite():
+        raise ValueError("Monetary amount must be finite")
+
+    scale = Decimal(10) ** decimals
+    quantized = (value * scale).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return int(quantized)
