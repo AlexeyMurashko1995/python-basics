@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import secrets
 
 
@@ -39,3 +41,16 @@ def generate_idempotency_key(prefix: str = "req", length: int = 16) -> str:
     clean_prefix = prefix.strip().rstrip("_")
     token = secrets.token_hex(length)
     return f"{clean_prefix}_{token}" if clean_prefix else token
+
+
+def verify_webhook_signature(payload: bytes, signature: str, secret: str) -> bool:
+    """Verify an HMAC-SHA256 webhook signature using constant-time comparison."""
+    if not secret or not signature:
+        return False
+
+    expected = hmac.new(
+        secret.encode("utf-8"),
+        payload,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature.strip().lower())
