@@ -73,3 +73,18 @@ def to_minor_units(amount: str | Decimal, decimals: int = 2) -> int:
     scale = Decimal(10) ** decimals
     quantized = (value * scale).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     return int(quantized)
+
+
+def from_minor_units(minor_amount: int, decimals: int = 2) -> Decimal:
+    """Convert integer minor units (e.g. 1999) back to a quantized Decimal amount."""
+    if isinstance(minor_amount, bool) or not isinstance(minor_amount, int):
+        raise TypeError("minor_amount must be an integer")
+    if decimals < 0:
+        raise ValueError("decimals must be non-negative")
+
+    if decimals == 0:
+        return Decimal(minor_amount)
+
+    scale = Decimal(10) ** decimals
+    quantum = Decimal("1").scaleb(-decimals)
+    return (Decimal(minor_amount) / scale).quantize(quantum)
