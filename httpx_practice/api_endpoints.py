@@ -88,3 +88,11 @@ def from_minor_units(minor_amount: int, decimals: int = 2) -> Decimal:
     scale = Decimal(10) ** decimals
     quantum = Decimal("1").scaleb(-decimals)
     return (Decimal(minor_amount) / scale).quantize(quantum)
+
+
+def normalize_currency_code(currency: str) -> str:
+    """Validate and normalize a 3-letter ISO 4217 currency code to uppercase."""
+    cleaned = currency.strip().upper()
+    if len(cleaned) != 3 or not cleaned.isascii() or not cleaned.isalpha():
+        raise ValueError(f"Invalid ISO 4217 currency code: {currency!r}")
+    return cleaned
