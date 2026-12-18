@@ -14,3 +14,8 @@ def send_data(url, data):
 def update_data(url, data):
     response = httpx.put(url, json=data)
     return response.json()
+
+
+def delete_data(url):
+    response = httpx.delete(url)
+    return response.status_code
