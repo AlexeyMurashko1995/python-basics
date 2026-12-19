@@ -19,3 +19,8 @@ def update_data(url, data):
 def delete_data(url):
     response = httpx.delete(url)
     return response.status_code
+
+
+def patch_data(url, data):
+    response = httpx.patch(url, json=data)
+    return response.json()
