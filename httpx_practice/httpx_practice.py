@@ -29,3 +29,8 @@ def patch_data(url, data):
 def check_status(url):
     response = httpx.head(url)
     return response.status_code
+
+
+def get_text(url):
+    response = httpx.get(url)
+    return response.text
