@@ -34,3 +34,8 @@ def check_status(url):
 def get_text(url):
     response = httpx.get(url)
     return response.text
+
+
+def get_with_params(url, params):
+    response = httpx.get(url, params=params)
+    return response.json()
