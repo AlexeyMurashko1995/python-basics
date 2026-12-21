@@ -39,3 +39,8 @@ def get_text(url):
 def get_with_params(url, params):
     response = httpx.get(url, params=params)
     return response.json()
+
+
+def get_with_headers(url, headers):
+    response = httpx.get(url, headers=headers)
+    return response.json()
