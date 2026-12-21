@@ -44,3 +44,8 @@ def get_with_params(url, params):
 def get_with_headers(url, headers):
     response = httpx.get(url, headers=headers)
     return response.json()
+
+
+def get_with_timeout(url, timeout=10.0):
+    response = httpx.get(url, timeout=timeout)
+    return response.json()
