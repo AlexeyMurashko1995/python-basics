@@ -54,3 +54,8 @@ def get_with_timeout(url, timeout=10.0):
 def get_with_redirects(url):
     response = httpx.get(url, follow_redirects=True)
     return str(response.url)
+
+
+def get_with_auth(url, username, password):
+    response = httpx.get(url, auth=(username, password))
+    return response.json()
