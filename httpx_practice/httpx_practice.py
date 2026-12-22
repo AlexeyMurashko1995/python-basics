@@ -49,3 +49,8 @@ def get_with_headers(url, headers):
 def get_with_timeout(url, timeout=10.0):
     response = httpx.get(url, timeout=timeout)
     return response.json()
+
+
+def get_with_redirects(url):
+    response = httpx.get(url, follow_redirects=True)
+    return str(response.url)
