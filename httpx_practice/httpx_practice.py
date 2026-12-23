@@ -59,3 +59,8 @@ def get_with_redirects(url):
 def get_with_auth(url, username, password):
     response = httpx.get(url, auth=(username, password))
     return response.json()
+
+
+def get_with_cookies(url, cookies):
+    response = httpx.get(url, cookies=cookies)
+    return response.json()
