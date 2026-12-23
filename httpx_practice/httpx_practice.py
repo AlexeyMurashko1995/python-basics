@@ -64,3 +64,8 @@ def get_with_auth(url, username, password):
 def get_with_cookies(url, cookies):
     response = httpx.get(url, cookies=cookies)
     return response.json()
+
+
+def send_form_data(url, data):
+    response = httpx.post(url, data=data)
+    return response.json()
