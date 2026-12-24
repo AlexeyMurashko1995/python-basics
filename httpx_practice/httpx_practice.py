@@ -74,3 +74,9 @@ def send_form_data(url, data):
 def get_bytes(url):
     response = httpx.get(url)
     return response.content
+
+
+def get_data_or_raise(url):
+    response = httpx.get(url)
+    response.raise_for_status()
+    return response.json()
