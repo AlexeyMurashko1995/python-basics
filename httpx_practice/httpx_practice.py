@@ -69,3 +69,8 @@ def get_with_cookies(url, cookies):
 def send_form_data(url, data):
     response = httpx.post(url, data=data)
     return response.json()
+
+
+def get_bytes(url):
+    response = httpx.get(url)
+    return response.content
