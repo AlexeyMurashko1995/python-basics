@@ -80,3 +80,8 @@ def get_data_or_raise(url):
     response = httpx.get(url)
     response.raise_for_status()
     return response.json()
+
+
+def get_header(url, header_name):
+    response = httpx.get(url)
+    return response.headers.get(header_name)
