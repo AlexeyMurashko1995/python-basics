@@ -85,3 +85,9 @@ def get_data_or_raise(url):
 def get_header(url, header_name):
     response = httpx.get(url)
     return response.headers.get(header_name)
+
+
+def get_with_client(url):
+    with httpx.Client() as client:
+        response = client.get(url)
+        return response.json()
