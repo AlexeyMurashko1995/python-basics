@@ -97,3 +97,8 @@ def get_with_base_url(base_url, path):
     with httpx.Client(base_url=base_url) as client:
         response = client.get(path)
         return response.json()
+
+
+def get_elapsed_seconds(url):
+    response = httpx.get(url)
+    return response.elapsed.total_seconds()
