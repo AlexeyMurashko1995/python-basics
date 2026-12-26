@@ -91,3 +91,9 @@ def get_with_client(url):
     with httpx.Client() as client:
         response = client.get(url)
         return response.json()
+
+
+def get_with_base_url(base_url, path):
+    with httpx.Client(base_url=base_url) as client:
+        response = client.get(path)
+        return response.json()
