@@ -102,3 +102,8 @@ def get_with_base_url(base_url, path):
 def get_elapsed_seconds(url):
     response = httpx.get(url)
     return response.elapsed.total_seconds()
+
+
+def get_allowed_methods(url):
+    response = httpx.options(url)
+    return response.headers.get("allow")
