@@ -107,3 +107,8 @@ def get_elapsed_seconds(url):
 def get_allowed_methods(url):
     response = httpx.options(url)
     return response.headers.get("allow")
+
+
+def get_http_version(url):
+    response = httpx.get(url)
+    return response.http_version
