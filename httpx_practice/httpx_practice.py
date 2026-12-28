@@ -117,3 +117,8 @@ def get_http_version(url):
 def is_success_response(url):
     response = httpx.get(url)
     return response.is_success
+
+
+def get_redirect_count(url):
+    response = httpx.get(url, follow_redirects=True)
+    return len(response.history)
