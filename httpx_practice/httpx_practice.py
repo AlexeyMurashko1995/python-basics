@@ -112,3 +112,8 @@ def get_allowed_methods(url):
 def get_http_version(url):
     response = httpx.get(url)
     return response.http_version
+
+
+def is_success_response(url):
+    response = httpx.get(url)
+    return response.is_success
