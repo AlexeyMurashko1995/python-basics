@@ -132,3 +132,8 @@ def get_encoding(url):
 def get_reason_phrase(url):
     response = httpx.get(url)
     return response.reason_phrase
+
+
+def is_redirect_response(url):
+    response = httpx.get(url)
+    return response.is_redirect
