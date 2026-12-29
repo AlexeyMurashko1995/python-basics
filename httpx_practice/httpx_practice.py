@@ -122,3 +122,13 @@ def is_success_response(url):
 def get_redirect_count(url):
     response = httpx.get(url, follow_redirects=True)
     return len(response.history)
+
+
+def get_encoding(url):
+    response = httpx.get(url)
+    return response.encoding
+
+
+def get_reason_phrase(url):
+    response = httpx.get(url)
+    return response.reason_phrase
