@@ -137,3 +137,8 @@ def get_reason_phrase(url):
 def is_redirect_response(url):
     response = httpx.get(url)
     return response.is_redirect
+
+
+def is_error_response(url):
+    response = httpx.get(url)
+    return response.is_error
