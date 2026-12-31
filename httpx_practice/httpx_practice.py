@@ -152,3 +152,8 @@ def has_redirect_location(url):
 def is_client_error_response(url):
     response = httpx.get(url)
     return response.is_client_error
+
+
+def is_server_error_response(url):
+    response = httpx.get(url)
+    return response.is_server_error
