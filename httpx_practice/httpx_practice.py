@@ -162,3 +162,8 @@ def is_server_error_response(url):
 def is_informational_response(url):
     response = httpx.get(url)
     return response.is_informational
+
+
+def get_charset_encoding(url):
+    response = httpx.get(url)
+    return response.charset_encoding
