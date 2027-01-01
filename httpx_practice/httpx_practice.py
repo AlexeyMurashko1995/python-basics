@@ -157,3 +157,8 @@ def is_client_error_response(url):
 def is_server_error_response(url):
     response = httpx.get(url)
     return response.is_server_error
+
+
+def is_informational_response(url):
+    response = httpx.get(url)
+    return response.is_informational
