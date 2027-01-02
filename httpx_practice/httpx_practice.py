@@ -167,3 +167,8 @@ def is_informational_response(url):
 def get_charset_encoding(url):
     response = httpx.get(url)
     return response.charset_encoding
+
+
+def get_response_cookies(url):
+    response = httpx.get(url)
+    return dict(response.cookies)
