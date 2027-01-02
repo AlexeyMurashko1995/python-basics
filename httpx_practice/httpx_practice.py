@@ -172,3 +172,8 @@ def get_charset_encoding(url):
 def get_response_cookies(url):
     response = httpx.get(url)
     return dict(response.cookies)
+
+
+def get_response_links(url):
+    response = httpx.get(url)
+    return response.links
